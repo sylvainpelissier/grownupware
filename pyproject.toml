@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grownupware"
+version = "0.1.0"
+description = "BabyWare-like console for Paradox panels, built on PAI"
+readme = "README.md"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "nicegui>=4.1",
+    "paradox-alarm-interface",
+]
+
+[project.scripts]
+grownupware = "grownupware.__main__:main"
+
+[tool.setuptools]
+packages = ["grownupware"]
+
+[tool.uv.sources]
+# The local PAI checkout, with the MG6250 driver (not released on PyPI yet)
+paradox-alarm-interface = { path = "../pai", editable = true }

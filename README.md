@@ -1,19 +1,16 @@
-# grownupware
+# Grownupware
 
-A web console for the Paradox MG6250, built on
-[PAI](https://github.com/ParadoxAlarmInterface/pai).
-It uses PAI for everything that talks to the panel and [NiceGUI](https://nicegui.io) for
+A web console for the Paradox panels, built on [PAI](https://github.com/ParadoxAlarmInterface/pai). It uses PAI for everything that talks to the panel and [NiceGUI](https://nicegui.io) for
 the interface.
 
 ## Works like BabyWare: one session at a time
 
-The MG6250 accepts a single PC session, and it keeps that session after a disconnect.
+The panel accepts a single PC session, and it keeps that session after a disconnect.
 
-1. **Stop the PAI daemon** (for example `docker stop pai`).
+1. **Stop other PAI daemon** (for example `docker stop pai`).
 2. Start grownupware and press **Connect**.
 3. Press **Disconnect**, or quit with Ctrl-C, when you are done. Both log out, so the
    next login is not refused as busy.
-4. Start PAI again.
 
 ## Install
 
@@ -86,8 +83,7 @@ from.
 
 ## Testing without the panel
 
-Use the MG6250 emulator with `--strict-busy`. It refuses a second login the way the real
-panel does:
+Use the [MG6250 emulator](https://github.com/sylvainpelissier/mg6250-emulator):
 
 ```bash
 cd ../mg6250-emulator && uv run mg6250-emulator --state panel-state.json --tcp 16638 --strict-busy
