@@ -23,3 +23,11 @@ packages = ["grownupware"]
 [tool.uv.sources]
 # The PAI dev branch, with the MG6250 driver (not released on PyPI yet)
 paradox-alarm-interface = { git = "https://github.com/ParadoxAlarmInterface/pai.git", branch = "dev" }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
