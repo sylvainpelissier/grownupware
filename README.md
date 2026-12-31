@@ -14,9 +14,9 @@ The panel accepts a single PC session, and it keeps that session after a disconn
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/) and the PAI checkout with the MG6250 driver next
-to this repository, in `../pai`. `pyproject.toml` points uv there (`[tool.uv.sources]`) and
-installs it in editable mode, so changes to PAI apply on the next start.
+You need [uv](https://docs.astral.sh/uv/). It installs PAI from the `dev` branch of the
+[PAI repository](https://github.com/ParadoxAlarmInterface/pai), because the MG6250 driver is
+not released on PyPI yet (see `[tool.uv.sources]` in `pyproject.toml`).
 
 ```bash
 uv sync
@@ -25,14 +25,22 @@ uv sync
 ## Run
 
 ```bash
-uv run grownupware --config ../pai/config/pai.conf          # http://127.0.0.1:8080
-uv run grownupware --config ../pai/config/pai.conf --show   # also opens the browser
-uv run grownupware --config ../pai/config/pai.conf --host 0.0.0.0 --port 8080
+uv run grownupware --config pai.conf          # http://127.0.0.1:8080
+uv run grownupware --config pai.conf --show   # also opens the browser
+uv run grownupware --config pai.conf --host 0.0.0.0 --port 8080
 ```
 
 `uv run` syncs the environment first, so `uv sync` is only needed once.
 
-grownupware uses the connection settings in the PAI config file (`CONNECTION_TYPE`,
+`uv.lock` pins the PAI commit. To move to the latest `dev`:
+
+```bash
+uv sync --upgrade-package paradox-alarm-interface
+```
+
+`pai.conf` is your PAI config file; start from PAI's
+[`pai.conf.example`](https://github.com/ParadoxAlarmInterface/pai/blob/dev/config/pai.conf.example).
+grownupware uses the connection settings in it (`CONNECTION_TYPE`,
 `IP_CONNECTION_*`, `PASSWORD`, `MG6250_*`). It turns MQTT and the IP interface off.
 
 There is no login page. Keep it on `127.0.0.1` unless your network is trusted, because
@@ -83,11 +91,14 @@ from.
 
 ## Testing without the panel
 
-Use the [MG6250 emulator](https://github.com/sylvainpelissier/mg6250-emulator):
+Use the [MG6250 emulator](https://github.com/sylvainpelissier/mg6250-emulator).
 
-```bash
-cd ../mg6250-emulator && uv run mg6250-emulator --state panel-state.json --tcp 16638 --strict-busy
+Run `uv run grownupware --config emulator.conf`, where `emulator.conf` is a PAI config with:
+ 
+```conf
+CONNECTION_TYPE = 'IP'
+IP_CONNECTION_HOST = '127.0.0.1'
+IP_CONNECTION_PORT = 16638
+IP_CONNECTION_BARE = True
+PASSWORD = 'admin'
 ```
-
-Then run `uv run grownupware --config emulator.conf`, where `emulator.conf` is a PAI config with `IP_CONNECTION_HOST = '127.0.0.1'`,
-`IP_CONNECTION_PORT = 16638` and `IP_CONNECTION_BARE = True`.

@@ -21,5 +21,5 @@ grownupware = "grownupware.__main__:main"
 packages = ["grownupware"]
 
 [tool.uv.sources]
-# The local PAI checkout, with the MG6250 driver (not released on PyPI yet)
-paradox-alarm-interface = { path = "../pai", editable = true }
+# The PAI dev branch, with the MG6250 driver (not released on PyPI yet)
+paradox-alarm-interface = { git = "https://github.com/ParadoxAlarmInterface/pai.git", branch = "dev" }

@@ -1,6 +1,6 @@
 """grownupware: a BabyWare replacement on top of PAI.
 
-    grownupware --config ../pai/config/pai.conf
+    grownupware --config pai.conf
 """
 
 import argparse
