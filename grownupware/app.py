@@ -35,6 +35,16 @@ ZONE_FLAGS = [
     ("presently_in_alarm", "In alarm", "negative"),
     ("generated_alarm", "Alarm memory", "deep-orange"),
 ]
+# Names as in PAI's EVO zone definition
+ZONE_OPTIONS = {
+    "auto_zone_shutdown_enabled": "Auto zone shutdown",
+    "bypass_enabled": "Can be bypassed",
+    "stay_zone": "Stay zone (left out when armed in Stay)",
+    "force_zone": "Force zone (can be open when arming)",
+    "intellizone": "Intellizone",
+    "delay_before_transmission": "Delay before transmission",
+}
+ALARM_TYPES = ["steady_alarm", "pulsed_alarm", "silent_alarm", "report_only"]
 
 
 def nice(key: str) -> str:
@@ -202,22 +212,21 @@ def zone_badges(z: dict):
 
 
 @ui.refreshable
-def zones_view():
+def zones_view(open_zone_options):
     if not session.connected:
         not_connected()
         return
     zones = session.container("zone")
-    partitions = session.container("partition")
     with ui.element("table").classes("w-full gw-table"):
         with ui.element("tr"):
             for h in ("#", "Label", "Definition", "Partition", "Status", ""):
                 with ui.element("th"):
                     ui.label(h)
         for zid, z in sorted(zones.items()):
+            if "label" not in z:
+                continue  # not in use: PAI loads the definitions of all EVO zones
             part = z.get("partition")
-            part_text = {1: "1", 2: "2", 3: "1 + 2"}.get(part, str(part))
-            if part in (1, 2) and part in partitions:
-                part_text = partitions[part].get("label", part_text)
+            part_text = session.area_text(part)
             with ui.element("tr"):
                 with ui.element("td"):
                     ui.label(f"{zid:02}")
@@ -247,6 +256,10 @@ def zones_view():
                             on_click=lambda i=zid, z=z: run_command(
                                 f"Bypass {z['label']}", session.zone(i, "bypass")
                             ),
+                        ).props("dense flat color=primary")
+                    if session.can_set_zone_options and "options" in z:
+                        ui.button(
+                            "Options", on_click=lambda i=zid: open_zone_options(i)
                         ).props("dense flat color=primary")
 
 
@@ -456,6 +469,49 @@ def events_tab():
 
 
 # ---------------------------------------------------------------------------
+# Zone options (EVO)
+# ---------------------------------------------------------------------------
+def zone_options_dialog():
+    """Outside the refreshable views, so that a status poll does not close it."""
+    with ui.dialog() as dialog, ui.card().classes("w-[420px] max-w-full"):
+        title = ui.label().classes("text-h6")
+        ui.label("Written to the panel's programming.").classes("text-caption text-grey")
+        inputs = {key: ui.switch(label) for key, label in ZONE_OPTIONS.items()}
+        inputs["alarm_type"] = ui.select(
+            {key: nice(key) for key in ALARM_TYPES}, label="Alarm type"
+        ).classes("w-full")
+        with ui.row().classes("w-full justify-end gap-2"):
+            ui.button("Cancel", on_click=dialog.close).props("flat")
+            write_button = ui.button("Write to panel", icon="save")
+
+    async def write():
+        zone_id, before = dialog.zone
+        changes = {k: e.value for k, e in inputs.items() if e.value != before[k]}
+        dialog.close()
+        if not changes:
+            ui.notify("No change")
+            return
+        await run_command(
+            f"{title.text}: {', '.join(changes)}",
+            session.set_zone_options(zone_id, changes),
+        )
+
+    write_button.on_click(write)
+
+    def open_dialog(zone_id):
+        zone = session.container("zone")[zone_id]
+        title.text = f"{zone_id:02} {zone['label']}"
+        before = {k: zone["options"][k] for k in inputs}
+        before["alarm_type"] = str(before["alarm_type"])
+        dialog.zone = zone_id, before
+        for key, element in inputs.items():
+            element.value = before[key]
+        dialog.open()
+
+    return open_dialog
+
+
+# ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
 def config_dialog():
@@ -626,7 +682,7 @@ def index():
         with ui.tab_panel(t_overview):
             overview_view()
         with ui.tab_panel(t_zones):
-            zones_view()
+            zones_view(zone_options_dialog())
         with ui.tab_panel(t_modules):
             modules_view()
         with ui.tab_panel(t_users):

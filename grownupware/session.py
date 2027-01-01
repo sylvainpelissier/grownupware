@@ -18,7 +18,10 @@ from paradox.event import ChangeEvent, Event, LiveEvent
 from paradox.hardware.mg6250 import panel as mg
 from paradox.lib import ps
 from paradox.lib.encodings import register_encodings
+from paradox.lib.utils import construct_free
 from paradox.paradox import Paradox
+
+from . import evo
 
 logger = logging.getLogger("grownupware")
 
@@ -68,6 +71,13 @@ class PanelSession:
     @property
     def system(self) -> dict:
         return self.container("system")
+
+    def area_text(self, area) -> str:
+        """The area (partition) of a zone, by label when there is one."""
+        if area == 3 and not evo.is_evo(getattr(self.alarm, "panel", None)):
+            return "1 + 2"
+        label = self.container("partition").get(area, {}).get("label")
+        return label or str(area)
 
     def bump(self):
         self.version += 1
@@ -199,6 +209,8 @@ class PanelSession:
 
     async def _load_extras(self):
         panel = self.alarm.panel
+        if evo.is_evo(panel):
+            return  # the serials below are read through an MG6250 service
         if panel.identify is not None:
             self.panel_info = mg.describe_identify(panel.identify)
         elif panel.panel_serial:
@@ -230,6 +242,50 @@ class PanelSession:
         self._require()
         return await self.alarm.control_output(pgm_id, command)
 
+    # -- programming ------------------------------------------------------
+    @property
+    def can_set_zone_options(self) -> bool:
+        return self.connected and evo.is_evo(self.alarm.panel)
+
+    async def set_zone_options(self, zone_id: int, options: dict) -> bool:
+        """Change some options of a zone. True when the panel holds them."""
+        self._require()
+        if not self.can_set_zone_options:
+            raise RuntimeError("Zone options can be changed only on EVO panels")
+        async with self._lock:  # a disconnect waits for the read-back
+            self._require()
+            storage = self.alarm.storage
+            shown = storage.get_container_object("zone", zone_id)
+            if shown is None or "options" not in shown:
+                raise ValueError(f"Unknown zone: {zone_id}")
+            unknown = set(options) - set(shown["options"])
+            if unknown:
+                raise ValueError(f"Unknown zone options: {', '.join(sorted(unknown))}")
+
+            address = evo.zone_address(self.alarm.panel, zone_id)
+            raw = await evo.read_eeprom(self.alarm, address, evo.ZONE.sizeof())
+            zone = evo.ZONE.parse(raw)
+            now = construct_free(zone)
+            if any(shown.get(key) != value for key, value in now.items()):
+                storage.update_container_object("zone", zone_id, now)
+                raise RuntimeError(
+                    "Not written: the zone was changed on the panel. Check it again"
+                )
+            zone.options.update(options)
+            new = evo.ZONE.build(zone)
+            if new == raw:
+                return True
+            held = await evo.write_eeprom(self.alarm, address, new)
+            logger.log(
+                logging.INFO if held == new else logging.ERROR,
+                "Zone %d at 0x%05x: %s -> %s, the panel holds %s",
+                zone_id, address, raw.hex(), new.hex(), held.hex(),
+            )
+            storage.update_container_object(
+                "zone", zone_id, construct_free(evo.ZONE.parse(held))
+            )
+            return held == new
+
     def refresh(self):
         if self.connected:
             self.alarm.request_status_refresh()
@@ -239,6 +295,8 @@ class PanelSession:
         """The last `count` events saved in the panel, newest first."""
         self._require()
         panel = self.alarm.panel
+        if evo.is_evo(panel):
+            raise RuntimeError("The event log can be read only on the MG6250")
         log_range = await panel._log_range(0)
         if log_range is None:
             raise RuntimeError("The panel did not return the event log range")

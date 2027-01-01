@@ -51,7 +51,7 @@ anyone who can open the page can disarm the alarm.
 | Tab | What it shows | Actions |
 |---|---|---|
 | Overview | Partition state, active troubles, zones that are open, bypassed or in alarm | Arm, stay, sleep, disarm |
-| Zones | Label, definition, partition, open / bypassed / tamper / low battery / alarm | Bypass, clear bypass |
+| Zones | Label, definition, partition, open / bypassed / tamper / low battery / alarm | Bypass, clear bypass; on EVO panels also the zone options |
 | Modules | Console firmware, enrolled keypads, repeaters and sirens with their serials | |
 | Users | User labels (codes are not read) | |
 | Outputs | PGM labels (state not decoded) | On, off, pulse, release |
@@ -60,7 +60,22 @@ anyone who can open the page can disarm the alarm.
 The header shows the panel clock, battery and AC voltage. Status is polled every
 `KEEP_ALIVE_INTERVAL` seconds (PAI's setting). **Refresh** polls at once.
 
-Programming (writing zones, users, enrollment) is not done yet.
+Programming (writing zones, users, enrollment) is not done yet, except for the zone
+options of EVO panels.
+
+## EVO panels: zone options
+
+**Options** in the Zones tab changes the options of one zone: stay zone, force zone, bypass,
+intellizone, auto shutdown, transmission delay and alarm type. This writes to the panel's
+programming, without BabyWare or a keypad.
+
+- The zone is read again first. If it is no longer as shown, for example after a change at
+  a keypad, nothing is written.
+- Only the zone's own two bytes are written. They are then read back, and that read-back
+  decides whether the change is reported as accepted.
+
+The write command was tried on an EVO192 only. On EVO panels the event log and the module
+serials are not available.
 
 ## Configuration
 
