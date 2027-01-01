@@ -130,6 +130,8 @@ def overview_view():
         return
     if session.panel_info:
         ui.label(session.panel_info).classes("text-caption text-grey")
+    # PAI also loads the definitions of EVO zones that are not in use, without a label
+    zones = [z for z in session.container("zone").values() if "label" in z]
     with ui.row().classes("w-full gap-4"):
         for pid, p in sorted(session.container("partition").items()):
             state, color = partition_state(p)
@@ -149,11 +151,10 @@ def overview_view():
                                 session.partition(i, c),
                             ),
                         ).props("dense")
-                zones = session.container("zone")
                 open_zones = [
                     z["label"]
-                    for z in zones.values()
-                    if z.get("open") and (z.get("partition") or pid) & pid
+                    for z in zones
+                    if z.get("open") and session.zone_in_partition(z, pid)
                 ]
                 if open_zones:
                     ui.label("Open: " + ", ".join(open_zones)).classes(
@@ -174,10 +175,7 @@ def overview_view():
                     ui.label("No trouble")
 
     with ui.row().classes("w-full gap-4 q-mt-md"):
-        zones = session.container("zone")
-        flagged = [
-            z for z in zones.values() if any(z.get(f) for f, _, _ in ZONE_FLAGS)
-        ]
+        flagged = [z for z in zones if any(z.get(f) for f, _, _ in ZONE_FLAGS)]
         with ui.card().classes("min-w-[320px]"):
             ui.label(f"Zones needing attention ({len(flagged)}/{len(zones)})").classes(
                 "text-h6"

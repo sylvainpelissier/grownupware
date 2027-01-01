@@ -15,6 +15,7 @@ import typing
 from paradox.config import config as cfg
 from paradox.data.memory_storage import MemoryStorage
 from paradox.event import ChangeEvent, Event, LiveEvent
+from paradox.hardware.evo.panel import Panel_EVOBase
 from paradox.hardware.mg6250 import panel as mg
 from paradox.lib import ps
 from paradox.lib.encodings import register_encodings
@@ -217,6 +218,15 @@ class PanelSession:
     def _require(self):
         if not self.connected:
             raise RuntimeError("Not connected")
+
+    def zone_in_partition(self, zone: dict, partition_id: int) -> bool:
+        """A zone without a partition counts for all of them."""
+        value = zone.get("partition")
+        if not value:
+            return True
+        if isinstance(self.alarm.panel, Panel_EVOBase):
+            return value == partition_id  # an area number, 1 to 8
+        return bool(value & partition_id)  # MG6250: 1, 2, or 3 for both
 
     async def partition(self, partition_id: int, command: str) -> bool:
         self._require()
